@@ -1,8 +1,8 @@
 # ACERVO — Enciclopédia Offline de Sobrevivência e Resolução de Problemas
-**Handoff v0.3 — 17/11/2026 (atualizado em 29/11/2026)** | Autor da ideia: Nathan | Status: esqueleto do repositório pronto (v0.4), app ainda não
+**Handoff v0.4.1 — atualizado em 19/12/2026** | Autor da ideia: Nathan | Status: pipeline de conteúdo pronto e validado; app ainda não existe
 
-> Nome definido: **ACERVO**. Repositório público: `n4sato/ACERVO.` (nome com ponto no final, a renomear para `ACERVO`).
-> Este arquivo é a fonte da verdade. Toda ferramenta que continuar o projeto deve ler este arquivo primeiro e, ao terminar, gerar o próximo handoff (v0.5, v0.6...) com o log atualizado.
+> Nome definido: **ACERVO**. Repositório público: `n4sato/ACERVO`.
+> Este arquivo é a fonte da verdade. Toda ferramenta que continuar o projeto deve ler este arquivo primeiro e, ao terminar, **atualizá-lo** (não criar outro) e registrar a versão na seção 12. Revisões de eficácia: `docs/REVISAO-PERIODICA.md`.
 
 ---
 
@@ -11,7 +11,7 @@ App gratuito, 100% offline, que funciona como acervo enciclopédico de manuais p
 
 ## 2. Princípios (inegociáveis)
 1. **Offline-first**: tudo funciona sem internet, após instalar. Internet só para atualizar pacotes (opcional).
-2. **Leve**: app base < 30 MB; conteúdo em pacotes por módulo baixados sob demanda.
+2. **Leve**: app base < 30 MB. **Todo o texto vem dentro do APK** (quem precisa do app pode já estar sem internet); só imagens e Biblioteca são baixadas sob demanda.
 3. **Bateria e hardware modesto**: funcionar em Android antigo, sem animações pesadas, modo escuro/economia de energia.
 4. **Gratuito e de licença limpa**: só conteúdo de domínio público, Creative Commons ou autoria própria. Registrar fonte e licença de cada artigo.
 5. **Segurança do conteúdo**: saúde, eletricidade, química e autodefesa só com fontes confiáveis, com aviso padrão e sem instruções que causem dano a terceiros.
@@ -22,14 +22,14 @@ App gratuito, 100% offline, que funciona como acervo enciclopédico de manuais p
 
 - **Idioma-fonte**: pt-BR. Idiomas iniciais: en e es.
 - **Fonte editorial**: Markdown com frontmatter, um arquivo por idioma.
-- **Distribuição no app**: SQLite com busca FTS5, em pacotes por módulo e idioma; imagens em pacotes separados por módulo (imagens não dependem de idioma).
+- **Distribuição no app**: um pacote SQLite por idioma (`acervo.<idioma>.db`) com todos os artigos e busca FTS5. Artigo sem tradução publicável vem em pt-BR dentro do mesmo pacote. Imagens em pacotes separados por módulo (não dependem de idioma).
 - **Imagens**: WebP (AVIF opcional) para fotos, lado maior até 1280 px, alvo de até 150 KB por foto; SVG para diagramas, até 20 KB. Sem texto embutido na imagem: usar rótulos numerados e legenda por idioma. Texto alternativo (alt) obrigatório por idioma. Autor, fonte e licença de cada imagem em `creditos.yml`.
 - **PDF**: só como anexo opcional; nunca o formato principal.
 
 **Estrutura de pastas (já em uso)**
 ```
 conteudo/<modulo>/<id>/
-  meta.yml        # nivel, tags, risco, fonte, licenca, versao, emergencia
+  meta.yml        # nivel, trilha, tipo, risco, emergencia, tags, fontes, licenca, versao, revisado_em
   pt-BR.md        # original
   en.md           # traducao
   es.md
@@ -41,7 +41,9 @@ conteudo/<modulo>/<id>/
 ---
 titulo: Carregar o celular sem energia da rede
 idioma: pt-BR
+palavras: [carregar, bateria acabando, sem luz]   # termos de busca
 status: original        # original | traduzido-auto | traduzido-revisado
+# traduções: versao_origem: <versao do meta.yml traduzida>
 ---
 Texto em Markdown.
 ```
@@ -49,14 +51,14 @@ Texto em Markdown.
 **Regras de tradução**
 - Artigo sem tradução no idioma do usuário cai para pt-BR, com aviso visual.
 - Tradução automática (IA) é permitida só com o rótulo `traduzido-auto` até revisão humana.
-- Artigos de `risco: alto` (saúde, elétrica, química) só são publicados em outro idioma se `traduzido-revisado` (o `build.py` já bloqueia).
+- Artigos de `risco: alto` (saúde, elétrica, química) só são publicados em outro idioma se `traduzido-revisado`; até lá o `build.py` publica o texto em pt-BR no pacote daquele idioma.
+- Formato completo e regras de escrita: `CONTRIBUTING.md`.
 
 ## 4. Modelo de dados (SQLite)
-Em uso hoje (`schema.sql`, um pacote por módulo e idioma): `artigos`, `traducoes`, `tags`, `busca` (FTS5).
+Em uso hoje (`schema.sql`, formato 2, um pacote por idioma): `info`, `artigos` (com trilha, tipo, emergencia, licenca, revisado_em), `fontes`, `traducoes`, `tags`, `busca` (FTS5, sem acentos; o app busca por prefixo e ordena com `bm25(busca, 10, 5, 1, 2)`). O build gera `out/manifest.json` com tamanho e sha256 de cada pacote; o build é determinístico (mesmo conteúdo, mesmo hash).
 
 Planejado para as próximas versões:
 ```sql
-CREATE TABLE fontes(artigo_id TEXT, fonte TEXT, licenca TEXT);
 CREATE TABLE links(origem_id TEXT, destino_id TEXT);
 CREATE TABLE imagens(id TEXT PRIMARY KEY, artigo_id TEXT, arquivo TEXT, tipo TEXT, autor TEXT, fonte TEXT, licenca TEXT, largura INTEGER, altura INTEGER, bytes INTEGER);
 CREATE TABLE imagem_textos(imagem_id TEXT, idioma TEXT, alt TEXT, legenda TEXT, PRIMARY KEY(imagem_id, idioma));
@@ -69,9 +71,11 @@ CREATE TABLE config(chave TEXT PRIMARY KEY, valor TEXT);  -- idioma preferido, m
 
 ## 5. Arquitetura do app
 - **APK desde o início**: app web (HTML/JS) empacotado com **Capacitor** para Android. O mesmo código pode virar PWA/web depois.
-- **SQLite nativo** no aparelho (plugin do Capacitor) ou sql.js (WASM) como alternativa; busca FTS5 offline.
-- **O APK já nasce útil sem internet**: embute o pacote de texto do **Modo Emergência** (guias críticos com `emergencia: sim`, sem imagens pesadas) no idioma-base. Meta: APK base < 30 MB.
-- **Pacotes sob demanda** por módulo e idioma (texto) e por módulo (imagens), com opção "modo leve" (só texto).
+- **SQLite**: usar o build oficial `@sqlite.org/sqlite-wasm` no WebView (verificado: inclui FTS5). **Não usar o `sql.js` padrão: não tem FTS5** (verificado na versão 1.17.0). Plugin nativo só se tiver FTS5 confirmado em aparelho real. A mesma solução WASM serve para PWA.
+- **O APK já nasce completo em texto**: embute os pacotes de texto de todos os idiomas (dezenas a centenas de KB). Modo Emergência = artigos com `emergencia = 1`. Meta: APK base < 30 MB.
+- **Sob demanda**: só pacotes de imagens (por módulo) e Biblioteca.
+- **Ordem de construção**: PWA no GitHub Pages primeiro (sem keystore nem decisões irreversíveis), testada em celular real; depois o mesmo código empacotado com Capacitor.
+- **Risco a testar**: Capacitor exige Android 6+ e WebView atualizado; testar cedo em aparelho barato/antigo.
 - Telas: Início (trilhas), Módulo, Artigo, Busca, Favoritos, Modo Emergência, Pacotes/Atualizações, Idioma, Sobre/Licenças.
 - Seleção de idioma na primeira abertura; troca a qualquer momento.
 - Sem login, sem rastreamento, sem anúncios. Nenhum dado sai do aparelho.
@@ -81,8 +85,8 @@ CREATE TABLE config(chave TEXT PRIMARY KEY, valor TEXT);  -- idioma preferido, m
 **Decisão: NÃO é preciso um sistema de gestão interno complexo.** O próprio GitHub faz esse papel.
 
 **Fluxo**
-1. Usuário propõe conteúdo: (a) Pull Request com a pasta do artigo; ou (b) Issue com formulário simples; ou (c) botão "Sugerir conteúdo" no app, que guarda o rascunho offline e envia quando houver internet (fase posterior).
-2. Validação automática (GitHub Actions rodando `python build.py`): metadados completos, `fonte` e `licenca` preenchidos, `pt-BR.md` presente, regra de risco alto.
+1. Usuário propõe conteúdo: (a) Pull Request com a pasta do artigo; ou (b) Issue Form (`.github/ISSUE_TEMPLATE/sugestao-de-conteudo.yml`), o caminho principal para quem não usa Git; ou (c) botão "Sugerir conteúdo" no app, que guarda o rascunho offline e envia quando houver internet (fase posterior).
+2. Validação automática (`.github/workflows/validar.yml` roda `build.py` e `scripts/auditar.py`): YAML válido, valores permitidos, fontes com link para risco médio/alto, idioma do arquivo, links entre artigos, ids únicos.
 3. Revisão humana por checklist: precisão, segurança, licença, clareza. Artigos `risco: alto` exigem 2 revisores. Saúde só com fonte oficial.
 4. Aprovado = merge. Uma Action gera os pacotes SQLite por módulo e publica como **Release** com `manifest.json` (versão + hash por pacote).
 5. App, quando online, lê o `manifest.json` e baixa só os pacotes novos. Sem internet, segue 100% funcional.
@@ -125,10 +129,12 @@ Cada módulo tem trilha **básico → intermediário → avançado**.
 
 ## 9. Roadmap
 - **v0.1 a v0.3**: especificação e decisões (concluído).
-- **v0.4** (concluído, exceto a Action): esqueleto do repositório, `schema.sql`, `build.py` (valida e gera pacotes SQLite), conteúdo de exemplo do módulo Energia (2 artigos, pt-BR/en/es) e protótipo web de teste. **Pendente**: arquivo `.github/workflows/validar.yml` (a integração do chat não tem permissão para criar workflows; adicionar manualmente ou pelo Claude Code).
-- **v0.5**: app Capacitor com leitura, busca, troca de idioma e Módulo 1 (Energia).
-- **v0.6**: pacotes por idioma e de imagens, `manifest.json`, atualização pela internet.
-- **v0.7**: Modo Emergência embutido, favoritos, exportação `.zim`.
+- **v0.4** (concluído): esqueleto do repositório, `schema.sql`, `build.py`, 2 artigos de Energia. O protótipo web citado antes **não está no repositório**.
+- **v0.4.1** (concluído): build reescrito (YAML real, validação completa, um pacote por idioma, `manifest.json`), fontes oficiais nos artigos, CI, Issue Form, `scripts/auditar.py`, revisão periódica.
+- **Antes da v0.5**: os 13 artigos que faltam na trilha "agora" (`docs/PRIORIDADES.md`).
+- **v0.5**: PWA (sqlite-wasm) com leitura, busca, troca de idioma e Modo Emergência; depois APK de teste via Capacitor.
+- **v0.6**: pacotes de imagens, atualização pela internet usando o `manifest.json`.
+- **v0.7**: favoritos, checklists, calculadora de cloro, exportação `.zim`.
 - **v0.8**: módulos 2 a 4; botão "Sugerir conteúdo"; testes em aparelhos modestos.
 - **v1.0**: revisão de conteúdo, licenças e publicação.
 
@@ -141,16 +147,16 @@ Cada módulo tem trilha **básico → intermediário → avançado**.
 3. Distribuição: só APK direto e F-Droid, ou também Play Store?
 4. Quem revisa os conteúdos de saúde e de segurança?
 5. Tamanho máximo aceitável de cada pacote de módulo no celular?
-6. Renomear o repositório para `ACERVO` (sem o ponto).
+6. ~~Renomear o repositório~~ (feito: `n4sato/ACERVO`).
 
 ## 11. Protocolo de handoff (para qualquer ferramenta)
-Ao concluir sua etapa, a ferramenta deve entregar um novo arquivo `ACERVO-handoff-vX.Y.md` contendo:
+Ao concluir sua etapa, a ferramenta deve **atualizar este arquivo** (`docs/HANDOFF.md`), que o histórico fica no Git, e registrar na seção 12:
 1. **Resumo do que foi feito**
 2. **Arquivos criados/alterados** (caminhos)
 3. **Decisões tomadas** (e por quê)
 4. **Pendências e problemas conhecidos**
 5. **Próximo passo recomendado**
-6. Este documento completo atualizado (seções 1 a 10), sem apagar histórico.
+6. Seções 1 a 10 atualizadas para o estado real, sem apagar o log.
 
 ## 12. Log de versões
 | Versão | Data | Ferramenta | Resumo |
@@ -159,3 +165,4 @@ Ao concluir sua etapa, a ferramenta deve entregar um novo arquivo `ACERVO-handof
 | v0.2 | 13/11/2026 | Claude (chat) | Nome ACERVO, repo público, fluxo de contribuição e moderação via GitHub |
 | v0.3 | 17/11/2026 | Claude (chat) | Multilíngue, APK desde o início, fotos e diagramas; novo esquema SQLite e estrutura de pastas |
 | v0.4 | 29/11/2026 | Claude (chat) | Esqueleto do repo, build.py, schema.sql, conteúdo Energia (2 artigos, 3 idiomas), protótipo web; Action pendente |
+| v0.4.1 | 19/12/2026 | Claude Code | Revisão do projeto: build reescrito (PyYAML, validação, 1 pacote por idioma, manifest sha256, busca com palavras-chave), fontes oficiais nos 2 artigos, `es.md` do energia-002, CI, Issue Form, auditoria e revisão periódica. Decisões: texto todo no APK; sqlite-wasm em vez de sql.js (sem FTS5); PWA antes do APK |

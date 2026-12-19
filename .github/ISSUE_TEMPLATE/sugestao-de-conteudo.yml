@@ -1,0 +1,50 @@
+name: Sugerir conteúdo
+description: Sugira um artigo ou correção. Não precisa saber programar.
+title: "[Conteúdo] "
+labels: [conteudo]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado! Escreva como explicaria a alguém sem luz, sem internet e com pressa: passos curtos, uma ação por linha.
+  - type: dropdown
+    id: modulo
+    attributes:
+      label: Módulo
+      options: [Água, Energia, Alimentos, Saúde e primeiros socorros, Abrigo e proteção, Comunicação, Outro]
+    validations:
+      required: true
+  - type: dropdown
+    id: trilha
+    attributes:
+      label: Quando a pessoa precisa disso?
+      options: [Agora (primeiras 72 horas), Primeira semana, Primeiro mês, Reconstruir (longo prazo), Antes (preparação)]
+    validations:
+      required: true
+  - type: input
+    id: titulo
+    attributes:
+      label: Título sugerido
+    validations:
+      required: true
+  - type: textarea
+    id: texto
+    attributes:
+      label: Texto ou resumo
+      description: O que fazer, o que nunca fazer e quando procurar ajuda.
+    validations:
+      required: true
+  - type: textarea
+    id: fontes
+    attributes:
+      label: Fontes
+      description: Links de onde a informação veio. Saúde, eletricidade e química exigem fonte oficial (Ministério da Saúde, Defesa Civil, OMS, CDC...).
+    validations:
+      required: true
+  - type: checkboxes
+    id: licenca
+    attributes:
+      label: Licença
+      options:
+        - label: O texto é meu (ou de licença livre) e concordo em licenciá-lo sob CC BY-SA 4.0.
+          required: true
