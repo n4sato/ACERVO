@@ -1,6 +1,7 @@
 ---
 titulo: Carregar o celular sem energia da rede
 idioma: pt-BR
+palavras: [carregar, recarregar, bateria acabando, sem luz, sem energia, blecaute, carregador]
 status: original
 ---
 ## Primeiro, gaste menos

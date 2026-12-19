@@ -1,6 +1,8 @@
 ---
 titulo: Charge your phone without grid power
 idioma: en
+palavras: [charge, recharge, low battery, no power, blackout, charger]
+versao_origem: 2
 status: traduzido-auto
 ---
 ## First, use less

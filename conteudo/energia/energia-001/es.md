@@ -1,6 +1,8 @@
 ---
 titulo: Cargar el celular sin energía de la red
 idioma: es
+palavras: [cargar, recargar, batería baja, sin luz, apagón, cargador]
+versao_origem: 2
 status: traduzido-auto
 ---
 ## Primero, gasta menos
